@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Все викторины</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gradient-to-b from-sky-100 text-gray-900 ">
+    
+  <!-- Шапка -->
+  <header class="flex justify-between items-center p-4 bg-white shadow">
+    <h1 class="text-2xl font-semibold text-blue-600">📚 Все викторины</h1>
+    <a href="index.html" class="absolute top-5 right-5 bg-sky-500 hover:bg-sky-600 text-white font-semibold px-4 py-2 rounded-full shadow-md transition duration-300">На начало</a>
+  </header>
+
+  <!-- Контейнер -->
+  <main class="max-w-4xl mx-auto p-6">
+    <div class="bg-white rounded-2xl shadow p-6">
+      <h2 class="text-xl font-semibold mb-4">Список викторин</h2>
+      <div id="quizList" class="space-y-4"></div>
+    </div>
+  </main>
+
+  <script type="module">
+    import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
+
+    const SUPABASE_URL = "https://qwlxiewmwltnqvoolkwc.supabase.co"
+    const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF3bHhpZXdtd2x0bnF2b29sa3djIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjAzNzgzNDcsImV4cCI6MjA3NTk1NDM0N30.rQqKxNIgt6ORqUwpngqsVtInL8Lr_h9m822YMj_j7Ro"
+    const supabase = createClient(SUPABASE_URL, SUPABASE_KEY)
+
+    const quizList = document.getElementById('quizList')
+
+    // Загрузка списка викторин
+    async function loadQuizzes() {
+      quizList.innerHTML = '<p class="text-gray-500">Загрузка...</p>'
+      const { data, error } = await supabase
+        .from('quizzes')
+        .select('id, title, teacher_name, created_at')
+        .order('created_at', { ascending: false })
+
+      if (error) {
+        quizList.innerHTML = `<p class="text-red-600">Ошибка загрузки: ${error.message}</p>`
+        return
+      }
+
+      if (!data || data.length === 0) {
+        quizList.innerHTML = '<p class="text-gray-500">Пока нет созданных викторин.</p>'
+        return
+      }
+
+      quizList.innerHTML = ''
+      data.forEach(q => {
+        const el = document.createElement('div')
+        el.className = 'flex justify-between items-center border rounded-xl p-4 hover:shadow transition'
+
+        el.innerHTML = `
+          <div>
+            <h3 class="text-lg font-medium text-gray-800">${q.title}</h3>
+            <p class="text-sm text-gray-500">👩‍🏫 Учитель: ${q.teacher_name || 'неизвестен'}</p>
+            <p class="text-xs text-gray-400">📅 ${new Date(q.created_at).toLocaleString()}</p>
+          </div>
+          <button class="deleteBtn px-4 py-2 bg-red-500 hover:bg-red-600 text-white rounded-lg" data-id="${q.id}">Удалить</button>
+        `
+        quizList.appendChild(el)
+      })
+
+      // Обработчики кнопок удаления
+      document.querySelectorAll('.deleteBtn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const id = btn.getAttribute('data-id')
+          if (!confirm('Удалить эту викторину?')) return
+          const { error: delErr } = await supabase.from('quizzes').delete().eq('id', id)
+          if (delErr) return alert('Ошибка удаления: ' + delErr.message)
+          btn.closest('div').remove()
+        })
+      })
+    }
+
+    loadQuizzes()
+  </script>
+</body>
+</html>

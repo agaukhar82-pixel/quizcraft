@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>QuizCraft — Учитель</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-gradient-to-b from-sky-100 to-white flex flex-col items-center py-10">
+
+  <!-- Кнопка Home -->
+  <a href="index.html"
+     class="absolute top-5 right-5 bg-sky-500 hover:bg-sky-600 text-white font-semibold px-4 py-2 rounded-full shadow-md transition duration-300">
+    На начало
+  </a>
+      <a href="quizzes.html"
+         class="absolute top-5 left-5 bg-green-500 hover:bg-green-600 text-white font-semibold px-6 py-3 rounded-xl shadow-lg transition duration-300">
+         Просмотреть другие викторины
+      </a>
+    
+
+  <div class="w-full max-w-4xl bg-white shadow-2xl rounded-2xl p-8 border border-sky-100">
+    <h2 class="text-3xl font-bold text-gray-800 mb-6 text-center">
+      👩‍🏫 Режим Учитель — Создание викторины
+    </h2>
+    <div class="space-y-4">
+      <div>
+        <label class="block text-gray-700 font-semibold mb-1">Тема викторины</label>
+        <input id="titleV" placeholder='Например: "География"'
+               class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-sky-400">
+      </div>
+
+      <div>
+        <label class="block text-gray-700 font-semibold mb-1">Имя учителя</label>
+        <input id="teacherV" placeholder="Имя учителя"
+               class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-sky-400">
+      </div>
+
+      <div class="grid sm:grid-cols-2 gap-6">
+        <div>
+          <label class="block text-gray-700 font-semibold mb-1">Изображение темы</label>
+          <input id="themeImg" type="file" accept="image/*"
+                 class="block w-full text-sm text-gray-600 border border-gray-300 rounded-lg cursor-pointer bg-gray-50 focus:outline-none focus:ring-2 focus:ring-sky-400">
+        </div>
+
+        <div>
+          <label class="block text-gray-700 font-semibold mb-1">QR-картинка (на видео ролик YouTube)</label>
+          <input id="qrImg" type="file" accept="image/*"
+                 class="block w-full text-sm text-gray-600 border border-gray-300 rounded-lg cursor-pointer bg-gray-50 focus:outline-none focus:ring-2 focus:ring-sky-400">
+        </div>
+      </div>
+    </div>
+
+    <hr class="my-8 border-gray-200">
+
+    <h3 class="text-2xl font-semibold text-gray-800 mb-4">➕ Добавить вопрос</h3>
+
+    <div class="space-y-3 mb-6">
+      <label class="block text-gray-700 font-semibold">Выберите тип вопроса</label>
+      <select id="qtype"
+              class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-sky-400">
+        <option value="mcq">Тест (4 варианта)</option>
+        <option value="image_choice">Вопрос — ответ картинкой</option>
+        <option value="audio">Аудио-загадка</option>
+        <option value="true_false">Правда / Ложь</option>
+      </select>
+      <div id="qarea" class="mt-4 bg-sky-50 p-4 rounded-lg border border-sky-200"></div>
+      <button id="addQ"
+              class="bg-green-500 hover:bg-green-600 text-white font-semibold px-5 py-2 rounded-lg shadow-md transition duration-300">
+        ➕ Сохранить вопрос в список
+      </button>
+    </div>
+
+    <hr class="my-8 border-gray-200">
+
+    <h3 class="text-2xl font-semibold text-gray-800 mb-4">📝 Список вопросов</h3>
+    <div id="questionsList" class="space-y-3"></div>
+
+    <hr class="my-8 border-gray-200">
+
+    <button id="saveQuiz"
+            class="w-full bg-sky-500 hover:bg-sky-600 text-white font-semibold px-6 py-3 rounded-xl shadow-md transition duration-300">
+      💾 Сохранить викторину
+    </button>
+  </div>
+
+  <!-- JS -->
+  <script type="module">
+    import { createClient } from 'https://esm.sh/@supabase/supabase-js'
+
+    // --- ЗАМЕНИТЕ ЭТИ ПАРАМЕТРЫ НА СВОИ ---
+    const SUPABASE_URL = 'https://qwlxiewmwltnqvoolkwc.supabase.co'
+    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF3bHhpZXdtd2x0bnF2b29sa3djIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjAzNzgzNDcsImV4cCI6MjA3NTk1NDM0N30.rQqKxNIgt6ORqUwpngqsVtInL8Lr_h9m822YMj_j7Ro'
+    // -------------------------------------
+
+    const supabase = createClient(SUPABASE_URL, SUPABASE_KEY)
+
+    const stagedQuestions = []
+    const qtype = document.getElementById('qtype')
+    const qarea = document.getElementById('qarea')
+    const addQ = document.getElementById('addQ')
+    const questionsList = document.getElementById('questionsList')
+
+    function renderQArea() {
+      const t = qtype.value
+      qarea.innerHTML = ''
+      if (t === 'mcq') {
+        qarea.innerHTML = `
+          <label class="font-medium">Введите вопрос</label>
+          <textarea id="prompt" rows="2" class="w-full border border-gray-300 rounded-lg px-3 py-2 mb-2"></textarea>
+          <label class="font-medium">Варианты (4):</label>
+          <input id="opt1" placeholder="Вариант 1" class="w-full border rounded-lg px-3 py-2 mb-2">
+          <input id="opt2" placeholder="Вариант 2" class="w-full border rounded-lg px-3 py-2 mb-2">
+          <input id="opt3" placeholder="Вариант 3" class="w-full border rounded-lg px-3 py-2 mb-2">
+          <input id="opt4" placeholder="Вариант 4" class="w-full border rounded-lg px-3 py-2 mb-2">
+          <label class="font-medium">Номер правильного варианта (1-4)</label>
+          <input id="correctV" type="number" min="1" max="4" value="1" class="border rounded-lg px-3 py-2">
+        `
+      } else if (t === 'image_choice') {
+        qarea.innerHTML = `
+          <label class="font-medium">Введите вопрос</label>
+          <input id="prompt" placeholder="Вопрос" class="w-full border rounded-lg px-3 py-2 mb-2">
+          <label>Картинка 1</label><input id="img1" type="file" accept="image/*" class="mb-2">
+          <label>Картинка 2</label><input id="img2" type="file" accept="image/*" class="mb-2">
+          <label>Правильный ответ (1 или 2)</label><input id="correctV" placeholder="1 или 2" class="w-full border rounded-lg px-3 py-2">
+        `
+      } else if (t === 'audio') {
+        qarea.innerHTML = `
+          <label>Загрузите аудио-файл (вопрос)</label><input id="audioFile" type="file" accept="audio/*" class="mb-2">
+          <br>
+          <label>Текстовый ответ</label><input id="answerText" placeholder="Ответ" class="w-full border rounded-lg px-3 py-2">
+        `
+      } else if (t === 'true_false') {
+        qarea.innerHTML = `
+          <label>Введите вопрос</label><input id="prompt" placeholder="Вопрос" class="w-full border rounded-lg px-3 py-2 mb-2">
+          <label>Правда или Ложь</label><input id="correctV" placeholder="правда или ложь" class="w-full border rounded-lg px-3 py-2">
+        `
+      }
+    }
+    qtype.addEventListener('change', renderQArea)
+    renderQArea()
+
+    function renderQuestionsList() {
+      questionsList.innerHTML = ''
+      stagedQuestions.forEach((q, i) => {
+        const div = document.createElement('div')
+        div.className = 'p-4 bg-sky-50 rounded-lg border border-sky-200'
+        div.innerHTML = `<b>${i + 1}. [${q.kind}]</b> ${q.prompt || ''}<br><small>${JSON.stringify(q.meta)}</small>`
+        questionsList.appendChild(div)
+      })
+    }
+
+    addQ.addEventListener('click', async () => {
+      const kind = qtype.value
+      try {
+        if (kind === 'mcq') {
+          const prompt = document.getElementById('prompt').value.trim()
+          const opts = [opt1.value, opt2.value, opt3.value, opt4.value]
+          const correct = parseInt(correctV.value) - 1
+          if (!prompt || opts.some(o => !o)) return alert('Заполните все поля')
+          stagedQuestions.push({ kind: 'mcq', prompt, meta: { options: opts, correct } })
+        } else if (kind === 'image_choice') {
+          const prompt = document.getElementById('prompt').value
+          const img1 = document.getElementById('img1').files[0]
+          const img2 = document.getElementById('img2').files[0]
+          const correct = document.getElementById('correctV').value.trim()
+          if (!prompt || !img1 || !img2 || !['1', '2'].includes(correct)) return alert('Заполните все поля корректно')
+          stagedQuestions.push({ kind: 'image_choice', prompt, meta: { img1, img2, correct } })
+        } else if (kind === 'audio') {
+          const audioFile = document.getElementById('audioFile').files[0]
+          const answerText = document.getElementById('answerText').value.trim()
+          if (!audioFile || !answerText) return alert('Заполните все поля')
+          stagedQuestions.push({ kind: 'audio', prompt: null, meta: { audioFile, answerText } })
+        } else if (kind === 'true_false') {
+          const prompt = document.getElementById('prompt').value
+          let correct = document.getElementById('correctV').value.trim().toLowerCase()
+          if (!prompt || !['правда', 'ложь'].includes(correct)) return alert('Неверно: ответ должен быть "правда" или "ложь"')
+          if (correct === 'правда') { correct = 'true' }
+          if (correct === 'ложь') { correct = 'false' }
+          stagedQuestions.push({ kind: 'true_false', prompt, meta: { correct } })
+        }
+        renderQuestionsList()
+        qarea.querySelectorAll('input,textarea').forEach(el => { if (el.type !== 'file') el.value = '' })
+      } catch (e) { console.error(e); alert('Ошибка: ' + e.message) }
+    })
+
+    async function uploadFile(file) {
+  const filename = `${Date.now()}_${file.name.replace(/\s+/g, '_')}`;
+  const { error: uploadError } = await supabase.storage
+    .from('quiz-assets')
+    .upload(filename, file);
+
+  if (uploadError) throw uploadError;
+
+  const { data } = supabase.storage
+    .from('quiz-assets')
+    .getPublicUrl(filename);
+
+  return data.publicUrl; // ← вот ключевая строка
+}
+
+    document.getElementById('saveQuiz').addEventListener('click', async () => {
+      try {
+        const title = titleV.value.trim()
+        const teacher = teacherV.value.trim()
+        if (!titleV) return alert('Введите тему')
+
+        const themeFile = themeImg.files[0]
+        const qrFile = qrImg.files[0]
+        let theme_url = null, qr_url = null
+        if (themeFile) theme_url = await uploadFile(themeFile)
+        if (qrFile) qr_url = await uploadFile(qrFile)
+
+        const { data: quizData, error: qErr } = await supabase.from('quizzes')
+          .insert([{ title, teacher_name: teacher, theme_image_url: theme_url, qr_image_url: qr_url }])
+          .select().single()
+        if (qErr) throw qErr
+
+        const quizId = quizData.id
+
+        for (const st of stagedQuestions) {
+          if (st.kind === 'mcq') {
+            const { data: qd } = await supabase.from('questions').insert([{ quiz_id: quizId, kind: 'mcq', prompt: st.prompt }]).select().single()
+            const qid = qd.id
+            const opts = st.meta.options
+            const correctIndex = st.meta.correct
+            for (let i = 0; i < opts.length; i++) {
+              await supabase.from('options').insert([{ question_id: qid, text: opts[i], image_url: null, is_correct: i === correctIndex }])
+            }
+          }
+          else if (st.kind === 'image_choice') {
+            const imgAurl = await uploadFile(st.meta.img1)
+            const imgBurl = await uploadFile(st.meta.img2)
+            const { data: qd } = await supabase.from('questions').insert([{ quiz_id: quizId, kind: 'image_choice', prompt: st.prompt }]).select().single()
+            const qid = qd.id
+            await supabase.from('options').insert([
+              { question_id: qid, text: '1', image_url: imgAurl, is_correct: st.meta.correct === '1' },
+              { question_id: qid, text: '2', image_url: imgBurl, is_correct: st.meta.correct === '2' }
+            ])
+          }
+          else if (st.kind === 'audio') {
+            const audioUrl = await uploadFile(st.meta.audioFile)
+            const { data: qd } = await supabase.from('questions').insert([{ quiz_id: quizId, kind: 'audio', audio_url: audioUrl }]).select().single()
+            const qid = qd.id
+            await supabase.from('options').insert([{ question_id: qid, text: st.meta.answerText, is_correct: true }])
+          }
+          else if (st.kind === 'true_false') {
+            const { data: qd } = await supabase.from('questions').insert([{ quiz_id: quizId, kind: 'true_false', prompt: st.prompt }]).select().single()
+            const qid = qd.id
+            const correct = st.meta.correct === 'true'
+            await supabase.from('options').insert([
+              { question_id: qid, text: 'true', is_correct: correct },
+              { question_id: qid, text: 'false', is_correct: !correct }
+            ])
+          }
+        }
+
+        alert('✅ Викторина сохранена ')
+        stagedQuestions.length = 0
+        renderQuestionsList()
+      } catch (e) { console.error(e); alert('Ошибка: ' + (e.message || e)) }
+    })
+  </script>
+</body>
+</html>

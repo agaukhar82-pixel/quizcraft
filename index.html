@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>QuizCraft — Главная</title>
+  <!-- Подключаем Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-gradient-to-b from-sky-100 to-white flex flex-col items-center justify-center p-6">
+
+  <!-- Кнопка Home (если эта страница главная, она не обязательна, но пусть будет для симметрии) -->
+  <a href="index.html"
+     class="absolute top-5 right-5 bg-sky-500 hover:bg-sky-600 text-white font-semibold px-4 py-2 rounded-full shadow-md transition duration-300">
+    На начало
+  </a>
+              <h1 class="text-5xl md:text-6xl lg:text-7xl font-heading font-bold text-foreground tracking-tight">
+            QuizCraft
+          </h1>
+          <br><br>
+  <!-- Карточка -->
+  <div class="bg-white shadow-2xl rounded-2xl p-8 max-w-2xl text-center border border-sky-100">
+    <h1 class="text-3xl font-bold text-gray-800 mb-4">
+      Интерактивный сайт для викторин и увлекательного обучения 🎓
+    </h1>
+    <p class="text-gray-600 mb-6">
+      Выберите режим работы:
+    </p>
+
+    <div class="flex flex-col sm:flex-row justify-center gap-4 mb-8">
+      <a href="teacher.html"
+         class="bg-sky-500 hover:bg-sky-600 text-white font-semibold px-6 py-3 rounded-xl shadow-lg transition duration-300">
+         👩‍🏫 Учитель
+      </a>
+      <a href="student.html"
+         class="bg-green-500 hover:bg-green-600 text-white font-semibold px-6 py-3 rounded-xl shadow-lg transition duration-300">
+         🧑‍🎓 Ученик
+      </a>
+    </div>
+
+    <hr class="my-6 border-gray-200">
+
+  </div>
+
+  <!-- Подвал -->
+  <footer class="mt-8 text-sm text-gray-400">
+    <strong><h1>© 2025 QuizCraft | Создано с 💙 6 г класс и ChatGPT</h1></strong>
+  </footer>
+
+</body>
+</html>

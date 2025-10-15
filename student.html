@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>QuizCraft — Ученик</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-gradient-to-b from-sky-100 to-white flex flex-col items-center py-10">
+  <!-- Кнопка Home -->
+  <a href="index.html"
+     class="absolute top-5 right-5 bg-sky-500 hover:bg-sky-600 text-white font-semibold px-4 py-2 rounded-full shadow-md transition duration-300">
+    На начало
+  </a>
+
+  <!-- Main content -->
+  <main class="flex-grow flex justify-center p-6">
+    <div class="bg-white rounded-2xl shadow-lg w-full max-w-3xl p-6">
+
+      <h2 class="text-3xl font-bold text-gray-800 mb-6 text-center">🎓 Режим ученика — Прохождение викторины</h2>
+
+      <!-- Setup block -->
+      <div id="setup">
+        <label class="block font-medium text-gray-700 mt-2">Имя участника / команды</label>
+        <input id="participant" placeholder="Имя или команда"
+               class="w-full border border-gray-300 rounded-lg px-3 py-2 mt-1 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+
+        <label class="block font-medium text-gray-700 mt-4">Выберите тему</label>
+        <select id="quizSelect"
+                class="w-full border border-gray-300 rounded-lg px-3 py-2 mt-1 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+          <option>Загрузка...</option>
+        </select>
+        <br><br>
+        <button id="startBtn"
+                class="w-full bg-sky-500 hover:bg-sky-600 text-white font-semibold px-6 py-3 rounded-xl shadow-md transition duration-300">
+          Начать
+        </button>
+      </div>
+
+      <!-- Quiz Area -->
+      <div id="quizArea" class="hidden mt-6 flex-grow p-6 ">
+        <div id="themeBlock" class="w-full mb-4"></div>
+        <div id="questionBlock" class="w-full space-y-3"></div>
+        <br><br>
+        <div class="mt-4 flex gap-3">
+          <button id="nextBtn"
+                  class="bg-sky-500 text-white px-4 py-2 rounded-lg hover:bg-sky-700 transition">
+            Далее
+          </button>
+          <button id="finishBtn"
+                  class="bg-green-500 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition">
+            Завершить
+          </button>
+        </div>
+
+        <div class="mt-4 font-semibold text-gray-700">
+          Счёт: <span id="score">0</span> / <span id="total">0</span>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.5.1/dist/confetti.browser.min.js"></script>
+
+  <script type="module">
+    import { createClient } from 'https://esm.sh/@supabase/supabase-js'
+
+    const SUPABASE_URL = 'https://qwlxiewmwltnqvoolkwc.supabase.co'
+    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF3bHhpZXdtd2x0bnF2b29sa3djIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjAzNzgzNDcsImV4cCI6MjA3NTk1NDM0N30.rQqKxNIgt6ORqUwpngqsVtInL8Lr_h9m822YMj_j7Ro'
+
+    const supabase = createClient(SUPABASE_URL, SUPABASE_KEY)
+
+    const quizSelect = document.getElementById('quizSelect')
+    const startBtn = document.getElementById('startBtn')
+    const participant = document.getElementById('participant')
+    const setup = document.getElementById('setup')
+    const quizArea = document.getElementById('quizArea')
+    const themeBlock = document.getElementById('themeBlock')
+    const questionBlock = document.getElementById('questionBlock')
+    const nextBtn = document.getElementById('nextBtn')
+    const finishBtn = document.getElementById('finishBtn')
+    const scoreEl = document.getElementById('score')
+    const totalEl = document.getElementById('total')
+
+    let questions = []
+    let cursor = 0
+    let answers = []
+    let score = 0
+
+    async function loadQuizzes() {
+      const { data, error } = await supabase.from('quizzes').select('id,title')
+      if (error) { quizSelect.innerHTML = '<option>Ошибка загрузки</option>'; return }
+      quizSelect.innerHTML = data.map(q => `<option value="${q.id}">${q.title}</option>`).join('')
+    }
+
+    async function loadQuiz(quizId) {
+      const { data: quiz, error: qe } = await supabase.from('quizzes').select('*').eq('id', quizId).single()
+      if (qe) throw qe
+
+      themeBlock.innerHTML = ` <img src="${quiz.theme_image_url}" class="block mx-auto rounded-xl mb-3 ">
+        <h3 class="text-lg font-semibold text-gray-800">${quiz.title}</h3>
+        <p class="text-sm text-gray-500 mb-2">от ${quiz.teacher_name || ''}</p>
+           <hr class="my-6 border-gray-200">
+      `
+
+      if (quiz.qr_image_url)
+        themeBlock.innerHTML += `
+          <div class="mt-2 text-center">
+            <img src="${quiz.qr_image_url}" class="max-w-[100px] mx-auto rounded-lg mb-1">
+            <a href="${quiz.qr_image_url}" target="_blank" class="text-blue-600 underline text-sm">Открыть QR </a>
+          </div>`
+
+      const { data, error } = await supabase
+        .from('questions')
+        .select(`id,kind,prompt,audio_url,options(id,text,image_url,is_correct)`)
+        .eq('quiz_id', quizId)
+        .order('id', { ascending: true })
+      if (error) throw error
+      questions = data
+      totalEl.textContent = questions.length
+    }
+
+    function renderQuestion() {
+      questionBlock.innerHTML = ''
+      if (cursor >= questions.length) {
+        questionBlock.innerHTML = '<b>Вопросы закончились</b>'
+        return
+      }
+      const q = questions[cursor]
+      const container = document.createElement('div')
+      container.innerHTML = `<h4 class="font-semibold text-gray-700 mb-2">Вопрос ${cursor + 1} / ${questions.length}</h4>`
+
+      if (q.kind === 'mcq' || q.kind === 'true_false') {
+        container.innerHTML += `<p class="mb-2 font-semibold">${q.prompt}</p> <br>`
+        const opts = document.createElement('div')
+        opts.className = 'grid grid-cols-2 gap-3'
+        const options = q.kind === 'true_false'
+          ? [{ text: 'правда' }, { text: 'ложь' }]
+          : q.options
+        options.forEach(opt => {
+          const b = document.createElement('div')
+          b.className = 'opt border border-gray-300 rounded-lg px-3 py-2 text-center cursor-pointer hover:bg-sky-200 transition'
+          b.textContent = opt.text
+          b.onclick = () => selectOption(q, opt, b)
+          opts.appendChild(b)
+        })
+        container.appendChild(opts)
+      }
+
+      else if (q.kind === 'image_choice') {
+        container.innerHTML += `<p class="mb-2">${q.prompt}</p>`
+        const opts = document.createElement('div')
+        opts.className = 'grid grid-cols-2 sm:grid-cols-3 gap-3'
+        q.options.forEach(opt => {
+          const b = document.createElement('div')
+          b.className = 'opt border border-gray-300 rounded-lg overflow-hidden cursor-pointer hover:border-blue-400 transition'
+          b.innerHTML = `<img src="${opt.image_url}" class="w-full object-cover"><div class="p-2 text-center">${opt.text}</div>`
+          b.onclick = () => selectOption(q, opt, b)
+          opts.appendChild(b)
+        })
+        container.appendChild(opts)
+      }
+
+      else if (q.kind === 'audio') {
+        container.innerHTML += `
+          <p class="mb-2">Аудио-вопрос:</p>
+          <audio controls src="${q.audio_url}" class="mb-2 w-full"></audio>
+          <input id="audioAnswer" placeholder="Введите ответ"
+                 class="border border-gray-300 rounded-lg px-3 py-2 w-full focus:ring-2 focus:ring-blue-500 focus:outline-none">
+          <button id="checkAudioBtn"
+            class="mt-2 bg-sky-500 hover:bg-sky-800 text-white px-4 py-2 rounded-lg transition">Проверить</button>
+        `
+        /*container.querySelector('#audioAnswer').onkeypress = (e) => {
+          if (e.key === 'Enter') submitAudioAnswer(q)
+        }*/
+         const audioInput = container.querySelector('#audioAnswer')
+  const audioBtn = container.querySelector('#checkAudioBtn')
+  audioInput.onkeypress = (e) => { if (e.key === 'Enter') submitAudioAnswer(q) }
+  audioBtn.onclick = () => submitAudioAnswer(q)
+      }
+
+      questionBlock.appendChild(container)
+    }
+
+    /*function selectOption(q, opt, domEl) {
+      domEl.parentNode.querySelectorAll('.opt').forEach(el => el.style.pointerEvents = 'none')
+      const correct = !!opt.is_correct || (opt.text === 'true' && q.options?.find(o => o.is_correct)?.text === 'true')
+      if (correct) {
+        domEl.classList.add('border-green-500')
+        score++
+        scoreEl.textContent = score
+        confetti({ particleCount: 50, spread: 60 })
+      } else {
+        domEl.classList.add('border-red-500')
+      }
+      answers.push({ question_id: q.id, selected_option_id: opt.id, is_correct: correct })
+    }*/
+
+    function selectOption(q, opt, domEl) {
+  // Запрещаем повторное нажатие
+  domEl.parentNode.querySelectorAll('.opt').forEach(el => el.style.pointerEvents = 'none')
+
+  const correct = !!opt.is_correct || (opt.text === 'правда' && q.options?.find(o => o.is_correct)?.text === 'true')
+
+  // Создаём элемент для эмоции 
+  const emotion = document.createElement('span')
+  emotion.className = 'ml-2 text-3xl'
+
+  if (correct) {
+    domEl.classList.add('border-green-500')
+    emotion.textContent = '🔥'
+    score++
+    scoreEl.textContent = score
+    confetti({ particleCount: 50, spread: 60 })
+  } else {
+    domEl.classList.add('border-red-500')
+    emotion.textContent = '🤨'
+  }
+
+  // Добавляем смайлик рядом с выбранным ответом
+  domEl.appendChild(emotion)
+
+  // Через 1.5 секунды исчезает
+  setTimeout(() => emotion.remove(), 1500)
+
+  // Сохраняем ответ
+  answers.push({ question_id: q.id, selected_option_id: opt.id, is_correct: correct })
+}
+
+  /*  function submitAudioAnswer(q) {
+      const val = document.getElementById('audioAnswer').value.trim().toLowerCase()
+      const correctText = q.options[0].text.trim().toLowerCase()
+      const correct = val === correctText
+      if (correct) {
+        score++
+        scoreEl.textContent = score
+        confetti({ particleCount: 40, spread: 50 })
+      }
+      answers.push({ question_id: q.id, selected_option_id: null, answer_text: val, is_correct: correct })
+      document.getElementById('audioAnswer').disabled = true
+    }*/
+
+    function submitAudioAnswer(q) {
+  const input = document.getElementById('audioAnswer')
+  const val = input.value.trim().toLowerCase()
+  const correctText = q.options[0].text.trim().toLowerCase()
+  const correct = val === correctText
+
+  // Создаём смайлик 
+  const emotion = document.createElement('span')
+  emotion.className = 'ml-2 text-3xl align-middle'
+
+  if (correct) {
+    emotion.textContent = '🔥'
+    score++
+    scoreEl.textContent = score
+    confetti({ particleCount: 40, spread: 50 })
+  } else {
+    emotion.textContent = '🤨'
+  }
+
+  // Добавляем рядом с полем ввода
+  input.insertAdjacentElement('afterend', emotion)
+
+  // Блокируем ввод и очищаем смайлик через 1.5 сек
+  input.disabled = true
+  setTimeout(() => emotion.remove(), 1500)
+
+  answers.push({ question_id: q.id, selected_option_id: null, answer_text: val, is_correct: correct })
+}
+
+    nextBtn.addEventListener('click', () => {
+      cursor++
+      if (cursor < questions.length) renderQuestion()
+      else questionBlock.innerHTML = '<b>Вопросы закончились. Нажмите Завершить.</b>'
+    })
+
+    finishBtn.addEventListener('click', async () => {
+      if (!participant.value.trim()) return alert('Введите имя участника')
+      if (!questions.length) return alert('Нет вопросов')
+      try {
+        const { data: attempt } = await supabase.from('attempts').insert([{
+          quiz_id: parseInt(quizSelect.value),
+          participant_name: participant.value.trim(),
+          score,
+          total_questions: questions.length
+        }]).select().single()
+        for (const a of answers) {
+          await supabase.from('attempt_answers').insert([{
+            attempt_id: attempt.id,
+            question_id: a.question_id,
+            selected_option_id: a.selected_option_id || null,
+            answer_text: a.answer_text || null,
+            is_correct: a.is_correct
+          }])
+        }
+        alert(`${participant.value.trim()} . Правильных ответов: ${score} из ${questions.length}`)
+        /*location.reload()*/
+      } catch (e) {
+        console.error(e)
+        alert('Ошибка: ' + e.message)
+      }
+    })
+
+    startBtn.addEventListener('click', async () => {
+      if (!participant.value.trim()) return alert('Введите имя')
+      const quizId = quizSelect.value
+      await loadQuiz(quizId)
+      setup.classList.add('hidden')
+      quizArea.classList.remove('hidden')
+      cursor = 0; score = 0; answers = []
+      renderQuestion()
+    })
+
+    loadQuizzes()
+  </script>
+</body>
+</html>
